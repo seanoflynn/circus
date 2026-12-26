@@ -48,9 +48,31 @@ public sealed class VenueLoop
             ? subscribers.Add(handler)
             : throw new ArgumentException($"no channel named {channel} in this venue", nameof(channel));
 
+    public DateTime? NextDue => _group.Sequencer.NextDue;
+
+    // Set when a pump throws. The books may then be half way through an action, so nothing they say
+    // afterwards can be trusted.
+    public Exception? Fault { get; private set; }
+
     public void Submit(OrderBookAction action) => _driver.Submit(action);
 
     public PumpResult Pump()
+    {
+        if (Fault != null)
+            throw new InvalidOperationException("this venue has faulted and cannot be pumped", Fault);
+
+        try
+        {
+            return Dispatch();
+        }
+        catch (Exception ex)
+        {
+            Fault = ex;
+            throw;
+        }
+    }
+
+    private PumpResult Dispatch()
     {
         var dispatched = _driver.Tick();
         if (dispatched.Count == 0)
