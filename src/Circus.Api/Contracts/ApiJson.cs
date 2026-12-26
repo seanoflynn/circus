@@ -16,6 +16,8 @@ public static class ApiJson
         // A misspelt optional field would otherwise be ignored, and the order placed without it.
         options.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 
+        options.RespectNullableAnnotations = true;
+
         options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         return options;
     }

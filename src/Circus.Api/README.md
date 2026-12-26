@@ -23,3 +23,32 @@ printf %s "$key" | sha256sum
 ```
 
 Serve it over HTTPS anywhere but your own machine. The key is all that protects an account.
+
+## Orders
+
+| | |
+| --- | --- |
+| `GET /v1/instruments` | What this venue trades |
+| `GET /v1/orders?symbol=` | Your open orders |
+| `POST /v1/orders` | Place an order |
+| `PATCH /v1/orders/{symbol}/{clientOrderId}` | Amend one, which gives it a new id |
+| `DELETE /v1/orders/{symbol}/{clientOrderId}` | Cancel one |
+
+```
+curl http://localhost:5080/v1/orders -H "Authorization: Bearer dev-alice" -H "Content-Type: application/json" \
+  -d '{"symbol":"DEMO","clientOrderId":"A1","side":"buy","quantity":5,"price":100}'
+```
+
+The answer is the order as it stands once the venue has finished with it, so an order that trades on
+arrival comes back already filled. `clientOrderId` is yours to choose, up to 64 characters, and must be
+unique per instrument for the trading day.
+
+An error is a problem document whose `reason` is stable enough to act on:
+
+| Status | When |
+| --- | --- |
+| 400 | The request contradicts itself or has a field that does not exist |
+| 404 | No such instrument, or no such order (`orderNotInBook`) |
+| 409 | That id is taken, or the order has already finished |
+| 422 | The venue refused it, for example `marketClosed` or `invalidPriceIncrement` |
+| 503 | The venue is busy (`venueBusy`, safe to retry) or not running (`venueStopped`) |

@@ -1,4 +1,5 @@
 using Circus.Api.Contracts;
+using Circus.Api.Orders;
 using Circus.Api.Security;
 using Circus.Api.Venues;
 using Microsoft.AspNetCore.Authentication;
@@ -33,6 +34,7 @@ public static class CircusApi
         v1.MapGet("/instruments", (HttpContext context) =>
             context.Participant().Venue.Instruments.Values.OrderBy(i => i.Symbol, StringComparer.Ordinal)
                 .Select(i => i.ToView()));
+        v1.MapOrders();
 
         return app;
     }
