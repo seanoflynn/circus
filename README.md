@@ -41,6 +41,11 @@ is the venue's order of events.
                     └──────────────┘                        └──────────────┘
 ```
 
+`Circus.Hosting` is what keeps a venue running. A `VenueLoop` takes commands, pumps the driver and
+tells each subscriber what it is entitled to see: a company its own events, a channel's
+subscribers that channel's messages. A `VenueHost` gives a loop one queue and one thread at a time,
+so callers on any thread can use it, and a `VenueRegistry` holds several that share nothing.
+
 Agents are subscribers that send orders back. An agent knows the market because it subscribed to
 the feed and knows what it is holding because it saw its own confirms and fills, so a venue with
 agents in it is the same venue with the return path joined up - no component in the diagram
@@ -107,6 +112,11 @@ Matching algorithms, selected per instrument
 - [x] Open auction
 - [x] Pro-rata
 - [ ] Allocation (top-order priority, split FIFO/pro-rata)
+
+Hosting
+- [x] A venue loop that routes private events to their owner and public ones to every channel
+- [x] Hosts that run a venue behind one bounded queue, sleeping until something is due
+- [x] Several venues in a process, each failing alone
 
 Agents
 - [x] Participants that read the feed and their own events, and hold no book
