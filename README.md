@@ -77,6 +77,7 @@ Sessions
 - [x] Time provider
 - [x] Sessions
 - [x] Multiple sessions per day
+- [x] Trading calendars (time zone, trading days and holidays, judged by trade date)
 - [x] Overnight sessions (spanning midnight, dated by trading day rather than by the clock)
 - [ ] Market statistics
 
