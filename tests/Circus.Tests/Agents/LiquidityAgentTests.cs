@@ -1,6 +1,7 @@
 using Circus.Actions;
 using Circus.Agents;
 using Circus.Events;
+using Circus.Hosting;
 using Circus.MarketData;
 using Circus.Sequencing;
 using Circus.Sessions;
@@ -43,8 +44,8 @@ public class LiquidityAgentTests
             foreach (var instrument in instruments)
                 Group.Add(instrument, schedule);
 
-            Driver = new LiveDriver(Group.Sequencer, Clock);
-            Swarm = new AgentSwarm(Group, Driver);
+            Loop = new VenueLoop(Group, Clock);
+            Swarm = new AgentSwarm(Loop);
         }
 
         public Venue(params Instrument[] instruments) : this(OpenThroughout(), instruments)
@@ -53,7 +54,7 @@ public class LiquidityAgentTests
 
         public ManualClock Clock { get; }
         public InstrumentGroup Group { get; }
-        public LiveDriver Driver { get; }
+        public VenueLoop Loop { get; }
         public AgentSwarm Swarm { get; }
 
         public List<ChannelMessage> Published { get; } = new();

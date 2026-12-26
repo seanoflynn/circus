@@ -1,6 +1,7 @@
 using Circus.Actions;
 using Circus.Agents;
 using Circus.Events;
+using Circus.Hosting;
 using Circus.Sequencing;
 using Circus.Sessions;
 using Circus.Time;
@@ -102,7 +103,7 @@ public class ClientOrderIdReleaseTests
         var book = new OrderBook(Gold);
         group.Add(book, new MarketSchedule(new(0, 1, 0), new(0, 2, 0), new(23, 59, 0)));
 
-        var swarm = new AgentSwarm(group, new LiveDriver(group.Sequencer, clock));
+        var swarm = new AgentSwarm(new VenueLoop(group, clock));
         for (var i = 0; i < 2; i++)
             swarm.Add(new LiquidityAgent($"A{i}", new[] {Gold},
                 new LiquidityAgentOptions(ReferencePrice: 10000, Aggression: 0.1,
