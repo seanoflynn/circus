@@ -24,7 +24,7 @@ public static class OrderEndpoints
         return Answered(async () =>
         {
             var orders = await participant.Venue.Host.InvokeAsync(_ =>
-                participant.Venue.OpenOrdersOf(participant.CompanyId).All);
+                participant.Venue.OrdersOf(participant.CompanyId).OpenOrders.All);
 
             return Results.Ok(orders.Where(o => symbol == null || o.Instrument.Symbol == symbol)
                 .Select(o => o.ToView()));

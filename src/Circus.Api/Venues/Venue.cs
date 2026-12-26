@@ -1,6 +1,6 @@
 using Circus.Agents;
 using Circus.Api.Contracts;
-using Circus.Api.Orders;
+using Circus.Api.Streaming;
 using Circus.Hosting;
 using Circus.MarketData;
 using Circus.Sequencing;
@@ -13,7 +13,8 @@ public sealed class Venue
 {
     public const string BotPrefix = "BOT";
 
-    private readonly Dictionary<string, OpenOrders> _openOrders = new();
+    private readonly Dictionary<string, OrderFeed> _orderFeeds = new();
+    private readonly Dictionary<string, MarketFeed> _marketFeeds = new();
 
     private Venue(VenueHost host, IReadOnlyList<Instrument> instruments)
     {
@@ -27,8 +28,10 @@ public sealed class Venue
 
     public IReadOnlyDictionary<string, Instrument> Instruments { get; }
 
-    // Read this only from work the host is running.
-    public OpenOrders OpenOrdersOf(string companyId) => _openOrders[companyId];
+    // The feeds are to be used only from work the host is running.
+    public OrderFeed OrdersOf(string companyId) => _orderFeeds[companyId];
+
+    public MarketFeed MarketOf(string symbol) => _marketFeeds[symbol];
 
     public static Venue Create(string id, VenueOptions options, IClock clock)
     {
@@ -49,11 +52,17 @@ public sealed class Venue
         var host = new VenueHost(id, loop, clock, options.QueueCapacity);
         var venue = new Venue(host, instruments);
 
-        // Before anything is dispatched, so that no order is missed.
+        // Before anything is dispatched, so that no feed misses its beginning.
+        foreach (var instrument in instruments)
+            venue._marketFeeds.Add(instrument.Symbol, new MarketFeed(instrument.Symbol));
+
+        loop.SubscribePublic(MarketDataChannel.DefaultName,
+            message => venue._marketFeeds[message.Data.Symbol].Apply(message));
+
         foreach (var company in options.Participants.Select(p => p.CompanyId).Where(c => c != "").Distinct())
         {
-            var orders = new OpenOrders();
-            venue._openOrders.Add(company, orders);
+            var orders = new OrderFeed();
+            venue._orderFeeds.Add(company, orders);
             loop.SubscribePrivate(company, orders.Apply);
         }
 

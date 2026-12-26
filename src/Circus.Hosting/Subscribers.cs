@@ -1,6 +1,7 @@
 namespace Circus.Hosting;
 
-internal sealed class Subscribers<T>
+// Single-threaded, like the venue it serves.
+public sealed class Subscribers<T>
 {
     // Replaced rather than changed, so a handler may subscribe or unsubscribe while being called.
     private Subscription[] _subscriptions = Array.Empty<Subscription>();

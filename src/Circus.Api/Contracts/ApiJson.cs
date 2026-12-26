@@ -18,6 +18,9 @@ public static class ApiJson
 
         options.RespectNullableAnnotations = true;
 
+        // A client should not have to write a message's type before the rest of it.
+        options.AllowOutOfOrderMetadataProperties = true;
+
         options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         return options;
     }

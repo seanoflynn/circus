@@ -52,3 +52,28 @@ An error is a problem document whose `reason` is stable enough to act on:
 | 409 | That id is taken, or the order has already finished |
 | 422 | The venue refused it, for example `marketClosed` or `invalidPriceIncrement` |
 | 503 | The venue is busy (`venueBusy`, safe to retry) or not running (`venueStopped`) |
+
+## Streaming
+
+Open a WebSocket at `/v1/stream`. Send your key in the `Authorization` header or, from a browser, as the
+first message:
+
+```json
+{"type": "authenticate", "apiKey": "dev-alice"}
+```
+
+Then subscribe to what you want:
+
+```json
+{"type": "subscribe", "channel": "marketData", "symbol": "DEMO"}
+{"type": "subscribe", "channel": "orders"}
+```
+
+Each subscription answers with a snapshot (`marketSnapshot` or `ordersSnapshot`) and then updates
+(`marketUpdate` or `ordersUpdate`). Both carry a `sequence`. The first update after a snapshot is one
+more than it, and each one after that is one more again. If you ever see a gap, unsubscribe and subscribe
+again for a fresh snapshot.
+
+In a `depth` update each level says what that price now holds. A quantity of zero means the level is gone.
+
+`orders` covers your own company in every instrument. Nobody else's orders ever appear on it.
