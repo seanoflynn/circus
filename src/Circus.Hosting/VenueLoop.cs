@@ -1,4 +1,5 @@
 using Circus.Actions;
+using Circus.Events;
 using Circus.MarketData;
 using Circus.Sequencing;
 using Circus.Time;
@@ -12,17 +13,40 @@ public sealed class VenueLoop
     private readonly LiveDriver _driver;
     private readonly IReadOnlyList<MarketDataChannel> _channels;
 
+    private readonly Dictionary<string, Subscribers<OrderEvent>> _private = new();
+    private readonly Dictionary<string, Subscribers<ChannelMessage>> _public = new();
+
     // The group must be complete: a channel added afterwards is not published.
     public VenueLoop(InstrumentGroup group, IClock clock)
     {
         _group = group ?? throw new ArgumentNullException(nameof(group));
         _driver = new LiveDriver(group.Sequencer, clock ?? throw new ArgumentNullException(nameof(clock)));
         _channels = group.ChannelNames.Select(group.ChannelNamed).ToList();
+
+        foreach (var channel in _channels)
+            _public[channel.Name] = new Subscribers<ChannelMessage>();
     }
 
     public IReadOnlyList<string> Symbols => _group.Symbols;
 
     public IReadOnlyList<string> Channels => _group.ChannelNames;
+
+    // A company's own order events and nobody else's. The caller must already know that whoever is
+    // listening is that company: nothing here can check it.
+    public IDisposable SubscribePrivate(string companyId, Action<OrderEvent> handler)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(companyId);
+
+        if (!_private.TryGetValue(companyId, out var subscribers))
+            _private[companyId] = subscribers = new Subscribers<OrderEvent>();
+
+        return subscribers.Add(handler);
+    }
+
+    public IDisposable SubscribePublic(string channel, Action<ChannelMessage> handler) =>
+        _public.TryGetValue(channel, out var subscribers)
+            ? subscribers.Add(handler)
+            : throw new ArgumentException($"no channel named {channel} in this venue", nameof(channel));
 
     public void Submit(OrderBookAction action) => _driver.Submit(action);
 
@@ -36,10 +60,19 @@ public sealed class VenueLoop
 
         foreach (var item in dispatched)
         {
+            foreach (var ev in item.Events)
+            {
+                if (ev is OrderEvent own && _private.TryGetValue(own.CompanyId, out var owners))
+                    owners.Notify(own);
+            }
+
             foreach (var channel in _channels)
             {
                 foreach (var message in channel.Publish(item.Events))
+                {
                     published.Add(new Published(channel.Name, message));
+                    _public[channel.Name].Notify(message);
+                }
             }
         }
 
