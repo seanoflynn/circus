@@ -9,14 +9,16 @@ namespace Circus.Api.Streaming;
 
 // One client. Reading and writing are separate loops, and the venue only ever adds to the queue
 // between them, so no client can make a venue wait.
-public sealed class StreamConnection(WebSocket socket, VenueDirectory directory, ILogger logger)
+public sealed class StreamConnection(WebSocket socket, VenueDirectory directory, StreamOptions options,
+    ILogger logger)
 {
     private const int MaxMessageBytes = 4096;
 
     private static readonly TimeSpan AuthenticateWithin = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan CloseWithin = TimeSpan.FromSeconds(2);
 
-    private readonly Channel<ServerMessage> _outbound = Channel.CreateUnbounded<ServerMessage>();
+    private readonly Channel<ServerMessage> _outbound = 
+        Channel.CreateBounded<ServerMessage>(options.QueueCapacity);
     private readonly CancellationTokenSource _closing = new();
     private readonly Dictionary<(StreamChannel Channel, string? Symbol), IDisposable> _subscriptions = new();
     private readonly byte[] _buffer = new byte[MaxMessageBytes];
@@ -59,7 +61,13 @@ public sealed class StreamConnection(WebSocket socket, VenueDirectory directory,
         }
     }
 
-    private void Send(ServerMessage message) => _outbound.Writer.TryWrite(message);
+    // A client that cannot keep up is dropped rather than skipped over: a gap it did not notice would
+    // leave it trading on a book that is wrong.
+    private void Send(ServerMessage message)
+    {
+        if (!_outbound.Writer.TryWrite(message))
+            Close(WebSocketCloseStatus.PolicyViolation, "too slow: reconnect for a new snapshot");
+    }
 
     // The first reason given is the one the client hears. Reads are never cancelled, because that
     // drops the socket before the reason is sent: the client's answer ends them, or the abort does.

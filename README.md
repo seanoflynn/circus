@@ -56,6 +56,8 @@ something to trade against, arriving through the same driver a gateway would use
 seeded swarm sent and there is a trace: reproducible from its seed, replayable into a fresh venue,
 and the input the benchmarks and the replay tests run on.
 
+`Circus.Api` serves hosted venues over HTTP. See its own [readme](src/Circus.Api/README.md).
+
 See `samples/Circus.Examples` for each of these; `dotnet run --project samples/Circus.Examples`
 runs them all.
 
@@ -117,6 +119,10 @@ Hosting
 - [x] A venue loop that routes private events to their owner and public ones to every channel
 - [x] Hosts that run a venue behind one bounded queue, sleeping until something is due
 - [x] Several venues in a process, each failing alone
+
+API
+- [x] REST orders and a WebSocket stream, behind keys that decide who a caller is
+- [ ] FIX
 
 Agents
 - [x] Participants that read the feed and their own events, and hold no book

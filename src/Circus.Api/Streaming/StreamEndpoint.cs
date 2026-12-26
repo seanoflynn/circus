@@ -1,11 +1,12 @@
 using Circus.Api.Venues;
+using Microsoft.Extensions.Options;
 
 namespace Circus.Api.Streaming;
 
 public static class StreamEndpoint
 {
     public static async Task AcceptAsync(HttpContext context, VenueDirectory directory,
-        IHostApplicationLifetime lifetime, ILogger<StreamConnection> logger)
+        IHostApplicationLifetime lifetime, IOptions<StreamOptions> options, ILogger<StreamConnection> logger)
     {
         if (!context.WebSockets.IsWebSocketRequest)
         {
@@ -18,7 +19,7 @@ public static class StreamEndpoint
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted,
             lifetime.ApplicationStopping);
 
-        var connection = new StreamConnection(socket, directory, logger);
+        var connection = new StreamConnection(socket, directory, options.Value, logger);
         await connection.RunAsync(context.Features.Get<Participant>(), stopping.Token);
     }
 }

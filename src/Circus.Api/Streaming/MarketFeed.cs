@@ -16,6 +16,8 @@ public sealed class MarketFeed(string symbol)
     private IndicativePrice? _indicative;
     private Traded? _lastTrade;
 
+    public int Subscribers => _subscribers.Count;
+
     public IDisposable Subscribe(Action<ServerMessage> send)
     {
         send(new MarketSnapshot(symbol, _sequence, _levels.Bids.Select(l => l.ToView()).ToList(),

@@ -6,6 +6,8 @@ public sealed class Subscribers<T>
     // Replaced rather than changed, so a handler may subscribe or unsubscribe while being called.
     private Subscription[] _subscriptions = Array.Empty<Subscription>();
 
+    public int Count => _subscriptions.Length;
+
     public IDisposable Add(Action<T> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);

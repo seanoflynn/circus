@@ -77,3 +77,7 @@ again for a fresh snapshot.
 In a `depth` update each level says what that price now holds. A quantity of zero means the level is gone.
 
 `orders` covers your own company in every instrument. Nobody else's orders ever appear on it.
+
+A client that falls too far behind is disconnected with the reason `too slow`, not sent a stream with
+holes in it. Reconnect and carry on from the new snapshot. `Stream:QueueCapacity` sets how many messages
+may wait for one client, 1024 unless you change it.

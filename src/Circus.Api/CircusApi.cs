@@ -12,6 +12,7 @@ public static class CircusApi
     public static WebApplication Build(WebApplicationBuilder builder)
     {
         builder.Services.Configure<Dictionary<string, VenueOptions>>(builder.Configuration.GetSection("Venues"));
+        builder.Services.Configure<StreamOptions>(builder.Configuration.GetSection("Stream"));
         builder.Services.AddSingleton<VenueDirectory>();
         builder.Services.AddHostedService(services => services.GetRequiredService<VenueDirectory>());
 
