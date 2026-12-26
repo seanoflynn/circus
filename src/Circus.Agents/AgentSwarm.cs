@@ -1,25 +1,26 @@
-using Circus.Events;
+using Circus.Hosting;
 using Circus.MarketData;
-using Circus.Sequencing;
 using Circus.Time;
 
 namespace Circus.Agents;
 
 public sealed class AgentSwarm
 {
-    private readonly InstrumentGroup _group;
-    private readonly LiveDriver _driver;
+    private readonly VenueLoop _venue;
+    private readonly string _channel;
 
     private readonly List<IAgent> _agents = new();
-    private readonly Dictionary<string, List<IAgent>> _byCompany = new();
-    private readonly Dictionary<string, List<IAgent>> _bySymbol = new();
 
-    // The driver must be the one pumping this group's sequencer. Nothing here can check that, and
-    // a mismatched pair would dispatch one venue while publishing another's feed.
-    public AgentSwarm(InstrumentGroup group, LiveDriver driver)
+    public AgentSwarm(VenueLoop venue, string? channel = null)
     {
-        _group = group ?? throw new ArgumentNullException(nameof(group));
-        _driver = driver ?? throw new ArgumentNullException(nameof(driver));
+        _venue = venue ?? throw new ArgumentNullException(nameof(venue));
+
+        if (channel == null && venue.Channels.Count != 1)
+            throw new ArgumentException(
+                $"this venue has {venue.Channels.Count} channels ({string.Join(", ", venue.Channels)}), " +
+                "so name the one the agents should follow", nameof(channel));
+
+        _channel = channel ?? venue.Channels[0];
     }
 
     public IReadOnlyList<IAgent> Agents => _agents;
@@ -28,50 +29,35 @@ public sealed class AgentSwarm
     {
         ArgumentNullException.ThrowIfNull(agent);
 
-        _agents.Add(agent);
-        Subscribe(_byCompany, agent.CompanyId, agent);
+        var symbols = agent.Symbols.ToHashSet();
 
-        foreach (var symbol in agent.Symbols)
-            Subscribe(_bySymbol, symbol, agent);
+        _venue.SubscribePrivate(agent.CompanyId, agent.OnOwnEvent);
+        _venue.SubscribePublic(_channel, message =>
+        {
+            if (symbols.Contains(message.Data.Symbol))
+                agent.OnMarketData(message.Data);
+        });
+
+        _agents.Add(agent);
+    }
+
+    public void Act(DateTime now)
+    {
+        foreach (var agent in _agents)
+        {
+            foreach (var action in agent.Act(now))
+                _venue.Submit(action);
+        }
     }
 
     public IReadOnlyList<ChannelMessage> Tick(DateTime now)
     {
-        List<ChannelMessage>? published = null;
-
-        foreach (var dispatched in _driver.Tick())
-        {
-            foreach (var ev in dispatched.Events)
-            {
-                if (ev is OrderEvent order && _byCompany.TryGetValue(order.CompanyId, out var owners))
-                {
-                    foreach (var owner in owners)
-                        owner.OnOwnEvent(ev);
-                }
-            }
-
-            foreach (var message in _group.Channel.Publish(dispatched.Events))
-            {
-                (published ??= new List<ChannelMessage>()).Add(message);
-
-                if (_bySymbol.TryGetValue(message.Data.Symbol, out var subscribers))
-                {
-                    foreach (var subscriber in subscribers)
-                        subscriber.OnMarketData(message.Data);
-                }
-            }
-        }
-
-        foreach (var agent in _agents)
-        {
-            foreach (var action in agent.Act(now))
-                _driver.Submit(action);
-        }
-
-        return published ?? (IReadOnlyList<ChannelMessage>) Array.Empty<ChannelMessage>();
+        var published = _venue.Pump().On(_channel);
+        Act(now);
+        return published;
     }
 
-    // The clock must be the one the swarm's driver holds: this steps it and the driver reads it.
+    // The clock must be the one the swarm's venue holds: this steps it and the venue reads it.
     public static void Run(AgentSwarm swarm, ManualClock clock, TimeSpan step, int ticks,
         Action<ChannelMessage>? onPublished = null)
     {
@@ -92,13 +78,5 @@ public sealed class AgentSwarm
             foreach (var message in swarm.Tick(now))
                 onPublished?.Invoke(message);
         }
-    }
-
-    private static void Subscribe(Dictionary<string, List<IAgent>> index, string key, IAgent agent)
-    {
-        if (!index.TryGetValue(key, out var subscribers))
-            index[key] = subscribers = new List<IAgent>();
-
-        subscribers.Add(agent);
     }
 }

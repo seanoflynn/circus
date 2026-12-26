@@ -4,6 +4,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Circus\Circus.csproj" />
+      <ProjectReference Include="..\Circus.Hosting\Circus.Hosting.csproj" />
     </ItemGroup>
 
 </Project>

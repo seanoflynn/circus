@@ -1,5 +1,6 @@
 using Circus.Actions;
 using Circus.Events;
+using Circus.Hosting;
 using Circus.MarketData;
 using Circus.Sequencing;
 using Circus.Sessions;
@@ -45,8 +46,8 @@ public static class AgentTrace
         foreach (var instrument in instruments)
             group.Add(instrument, OutOfTheWay);
 
-        var driver = new LiveDriver(group.Sequencer, clock);
-        var swarm = new AgentSwarm(group, driver);
+        var venue = new VenueLoop(group, clock);
+        var swarm = new AgentSwarm(venue);
 
         var seeds = new Random(seed ?? Random.Shared.Next());
         for (var i = 0; i < agents; i++)
@@ -56,7 +57,7 @@ public static class AgentTrace
         }
 
         foreach (var instrument in instruments)
-            driver.Submit(new OpenTrading {Symbol = instrument.Symbol});
+            venue.Submit(new OpenTrading {Symbol = instrument.Symbol});
 
         var silent = 0;
         while (trace.Count < actionCount)
