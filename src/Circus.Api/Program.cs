@@ -1,5 +1,3 @@
-var app = WebApplication.Create(args);
+using Circus.Api;
 
-app.MapGet("/healthz", () => "ok");
-
-app.Run();
+CircusApi.Build(WebApplication.CreateBuilder(args)).Run();
