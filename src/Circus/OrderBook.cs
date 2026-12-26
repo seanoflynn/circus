@@ -85,8 +85,8 @@ public class OrderBook : IOrderBook
 
     private DateOnly? _tradeDate;
 
-    // Entries are never removed: a (companyId, clientOrderId) pair stays reserved for the life of
-    // the book, which is what OrderIdAlreadyUsed is checked against.
+    // A (companyId, clientOrderId) pair stays reserved until the trading day ends, or for as long as
+    // the order it names is live if that is longer. OrderIdAlreadyUsed is checked against this.
     private readonly Dictionary<(string CompanyId, string ClientOrderId), InternalOrder> _clientOrderIndex = new();
 
     private const int MaxClientOrderIdLength = 20;
@@ -927,9 +927,25 @@ public class OrderBook : IOrderBook
         Match(events, time: time);
 
         if (arriving.ExpiresDayOrders && endsTradingDay)
+        {
             events.AddRange(ExpireOrders(time));
+            ReleaseClientOrderIds();
+        }
 
         return events;
+    }
+
+    internal int ReservedClientOrderIds => _clientOrderIndex.Count;
+
+    // Every id a live order has carried stays, not just its current one: a late message naming an
+    // old id must still find that order rather than have the id taken by another.
+    private void ReleaseClientOrderIds()
+    {
+        foreach (var (key, order) in _clientOrderIndex)
+        {
+            if (order.Status is not (OrderStatus.Working or OrderStatus.Hidden))
+                _clientOrderIndex.Remove(key);
+        }
     }
 
     private DateOnly TradingDayOn(DateTime time) => _tradeDate ?? DateOnly.FromDateTime(time);
