@@ -89,7 +89,8 @@ public class OrderBook : IOrderBook
     // the order it names is live if that is longer. OrderIdAlreadyUsed is checked against this.
     private readonly Dictionary<(string CompanyId, string ClientOrderId), InternalOrder> _clientOrderIndex = new();
 
-    private const int MaxClientOrderIdLength = 20;
+    // Client order ids, company ids and self-match prevention ids alike.
+    public const int MaxIdLength = 64;
 
     public OrderBook(Instrument instrument)
         : this(instrument, Adapt(instrument.PriceRestrictions))
@@ -231,13 +232,13 @@ public class OrderBook : IOrderBook
             return RejectCreate(companyId, clientOrderId, OrderRejectedReason.MarketOrdersNotAccepted, time);
         if (string.IsNullOrEmpty(clientOrderId))
             return RejectCreate(companyId, clientOrderId, OrderRejectedReason.ClientOrderIdRequired, time);
-        if (clientOrderId.Length > MaxClientOrderIdLength)
+        if (clientOrderId.Length > MaxIdLength)
             return RejectCreate(companyId, clientOrderId, OrderRejectedReason.ClientOrderIdTooLong, time);
         if (string.IsNullOrEmpty(companyId))
             return RejectCreate(companyId, clientOrderId, OrderRejectedReason.CompanyIdRequired, time);
-        if (companyId.Length > MaxClientOrderIdLength)
+        if (companyId.Length > MaxIdLength)
             return RejectCreate(companyId, clientOrderId, OrderRejectedReason.CompanyIdTooLong, time);
-        if (selfMatchPreventionId != null && selfMatchPreventionId.Length > MaxClientOrderIdLength)
+        if (selfMatchPreventionId != null && selfMatchPreventionId.Length > MaxIdLength)
             return RejectCreate(companyId, clientOrderId, OrderRejectedReason.SelfMatchPreventionIdTooLong, time);
         if (quantity < 1)
             return RejectCreate(companyId, clientOrderId, OrderRejectedReason.InvalidQuantity, time);
@@ -413,11 +414,11 @@ public class OrderBook : IOrderBook
             return RejectUpdate(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.MarketClosed, time: time);
         if (string.IsNullOrEmpty(clientOrderId))
             return RejectUpdate(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.ClientOrderIdRequired, time: time);
-        if (clientOrderId.Length > MaxClientOrderIdLength)
+        if (clientOrderId.Length > MaxIdLength)
             return RejectUpdate(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.ClientOrderIdTooLong, time: time);
         if (string.IsNullOrEmpty(companyId))
             return RejectUpdate(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.CompanyIdRequired, time: time);
-        if (companyId.Length > MaxClientOrderIdLength)
+        if (companyId.Length > MaxIdLength)
             return RejectUpdate(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.CompanyIdTooLong, time: time);
         if (newTotalQuantity == null && price == null && triggerPrice == null)
             return RejectUpdate(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.NoChange, time: time);
@@ -526,11 +527,11 @@ public class OrderBook : IOrderBook
             return RejectCancel(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.MarketClosed, time: time);
         if (string.IsNullOrEmpty(clientOrderId))
             return RejectCancel(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.ClientOrderIdRequired, time: time);
-        if (clientOrderId.Length > MaxClientOrderIdLength)
+        if (clientOrderId.Length > MaxIdLength)
             return RejectCancel(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.ClientOrderIdTooLong, time: time);
         if (string.IsNullOrEmpty(companyId))
             return RejectCancel(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.CompanyIdRequired, time: time);
-        if (companyId.Length > MaxClientOrderIdLength)
+        if (companyId.Length > MaxIdLength)
             return RejectCancel(companyId, clientOrderId, previousClientOrderId, OrderRejectedReason.CompanyIdTooLong, time: time);
         if (!_clientOrderIndex.TryGetValue((companyId, previousClientOrderId), out var order) ||
             order.ClientOrderId != previousClientOrderId)
