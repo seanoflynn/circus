@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <!-- TargetFramework, Nullable and IsPackable=false come from Directory.Build.props. -->
+
+    <ItemGroup>
+      <ProjectReference Include="..\Circus\Circus.csproj" />
+      <ProjectReference Include="..\Circus.Agents\Circus.Agents.csproj" />
+      <ProjectReference Include="..\Circus.Hosting\Circus.Hosting.csproj" />
+    </ItemGroup>
+
+</Project>

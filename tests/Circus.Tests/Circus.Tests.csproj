@@ -25,6 +25,7 @@
     <ItemGroup>
       <ProjectReference Include="..\..\src\Circus\Circus.csproj" />
 
+      <ProjectReference Include="..\..\src\Circus.Api\Circus.Api.csproj" />
       <ProjectReference Include="..\..\src\Circus.Hosting\Circus.Hosting.csproj" />
 
       <!-- Participants, and the traces recorded from them: what a venue looks like with something
