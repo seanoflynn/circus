@@ -393,9 +393,15 @@ public class LiquidityAgentTests
     [Test]
     public void ALongClientOrderIdPrefix_Refused()
     {
-        // the book allows 20 characters for a client order id, and the counter needs the rest
+        // the counter needs what a prefix leaves of the book's limit
         Assert.Throws<ArgumentException>(
-            () => new LiquidityAgent("a-very-long-company-id", new[] {Gold}));
+            () => new LiquidityAgent(new string('a', 46), new[] {Gold}));
+    }
+
+    [Test]
+    public void TheLongestClientOrderIdPrefix_Accepted()
+    {
+        Assert.DoesNotThrow(() => new LiquidityAgent(new string('a', 45), new[] {Gold}));
     }
 
     [TestCase(0)]

@@ -2206,7 +2206,8 @@ public class CreateOrderTests
         Assert.AreEqual(OrderRejectedReason.ClientOrderIdRequired, rejected.Reason);
     }
 
-    [TestCase(20)]
+    [TestCase(36)]
+    [TestCase(64)]
     public void ClientOrderId_AtMaxLength_Success(int length)
     {
         // arrange
@@ -2224,8 +2225,8 @@ public class CreateOrderTests
         Assert.AreEqual(clientOrderId, created.Order.ClientOrderId);
     }
 
-    [TestCase(21)]
-    [TestCase(36)]
+    [TestCase(65)]
+    [TestCase(100)]
     public void ClientOrderId_TooLong_Rejected(int length)
     {
         // arrange
@@ -2263,7 +2264,8 @@ public class CreateOrderTests
         Assert.AreEqual(OrderRejectedReason.CompanyIdRequired, rejected.Reason);
     }
 
-    [TestCase(20)]
+    [TestCase(36)]
+    [TestCase(64)]
     public void CompanyId_AtMaxLength_Success(int length)
     {
         // arrange
@@ -2281,8 +2283,8 @@ public class CreateOrderTests
         Assert.AreEqual(companyId, created.Order.CompanyId);
     }
 
-    [TestCase(21)]
-    [TestCase(36)]
+    [TestCase(65)]
+    [TestCase(100)]
     public void CompanyId_TooLong_Rejected(int length)
     {
         // arrange

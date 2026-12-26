@@ -8,7 +8,9 @@ public sealed class LiquidityAgent : IAgent
 {
     private static readonly Side[] Sides = {Side.Buy, Side.Sell};
 
-    private const int MaxPrefixLength = 11;
+    private const int CounterDigits = 19;
+
+    private const int MaxPrefixLength = OrderBook.MaxIdLength - CounterDigits;
 
     private readonly LiquidityAgentOptions _options;
     private readonly Random _random;
@@ -50,7 +52,8 @@ public sealed class LiquidityAgent : IAgent
         if (_idPrefix.Length > MaxPrefixLength)
             throw new ArgumentException(
                 $"a client order id prefix of at most {MaxPrefixLength} characters leaves room for the " +
-                "counter within the book's 20-character limit. Pass a shorter clientOrderIdPrefix.",
+                $"counter within the book's {OrderBook.MaxIdLength}-character limit. Pass a shorter " +
+                "clientOrderIdPrefix.",
                 nameof(clientOrderIdPrefix));
 
         _validity = _options.Validity ?? new OrderValidity.GoodTilCanceled();
