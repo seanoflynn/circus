@@ -768,7 +768,7 @@ public class UpdateOrderTests
         Assert.AreEqual(CompanyId1, rejected.CompanyId);
         Assert.AreEqual(OrderId4, rejected.ClientOrderId);
         Assert.AreEqual(OrderId1, rejected.PreviousClientOrderId);
-        Assert.AreEqual(OrderRejectedReason.TooLateToCancel, rejected.Reason);
+        Assert.AreEqual(OrderRejectedReason.OrderNotInBook, rejected.Reason);
     }
 
     [Test]
@@ -822,7 +822,7 @@ public class UpdateOrderTests
         Assert.AreEqual(CompanyId3, rejected.CompanyId);
         Assert.AreEqual(OrderId5, rejected.ClientOrderId);
         Assert.AreEqual(OrderId3, rejected.PreviousClientOrderId);
-        Assert.AreEqual(OrderRejectedReason.TooLateToCancel, rejected.Reason);
+        Assert.AreEqual(OrderRejectedReason.OrderNotInBook, rejected.Reason);
     }
 
     // TODO: trigger stop order cancelled + expired
