@@ -20,5 +20,7 @@ public record Order(
     decimal? TriggerPrice,
     string? SelfMatchPreventionId = null,
     SelfMatchPreventionInstruction? SelfMatchPreventionInstruction = null,
-    int? MaxVisibleQuantity = null
+    int? MaxVisibleQuantity = null,
+
+    string? CorrelationId = null
 );

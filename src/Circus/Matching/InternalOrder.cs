@@ -11,6 +11,9 @@ internal class InternalOrder
     public string ExchangeOrderId => SequenceNumber.ToString();
 
     public string ClientOrderId { get; private set; }
+
+    public string CorrelationId { get; }
+
     public Instrument Instrument { get; }
     public DateTime CreatedTime { get; }
     public DateTime ModifiedTime { get; private set; }
@@ -38,12 +41,14 @@ internal class InternalOrder
     public InternalOrder(long sequenceNumber, string companyId, string clientOrderId, Instrument instrument, DateTime time,
         OrderStatus status, OrderType type, OrderValidity validity, Side side, int quantity, long? price,
         long? triggerPrice, string? selfMatchPreventionId = null,
-        SelfMatchPreventionInstruction? selfMatchPreventionInstruction = null, int? maxVisibleQuantity = null)
+        SelfMatchPreventionInstruction? selfMatchPreventionInstruction = null, int? maxVisibleQuantity = null,
+        string? correlationId = null)
     {
         SequenceNumber = sequenceNumber;
         InternalId = sequenceNumber;
         CompanyId = companyId;
         ClientOrderId = clientOrderId;
+        CorrelationId = correlationId ?? clientOrderId;
         Instrument = instrument;
         CreatedTime = time;
         ModifiedTime = time;
@@ -70,7 +75,7 @@ internal class InternalOrder
         return new(CompanyId, ExchangeOrderId, ClientOrderId, Instrument, CreatedTime, ModifiedTime, CompletedTime,
             Status, Type, Validity, Side, Quantity, FilledQuantity, RemainingQuantity, DisplayedQuantity,
             ToDecimal(Price), ToDecimal(TriggerPrice), SelfMatchPreventionId, SelfMatchPreventionInstruction,
-            MaxVisibleQuantity);
+            MaxVisibleQuantity, CorrelationId);
     }
 
     private decimal? ToDecimal(long? ticks) => ticks.HasValue ? ticks.Value * Instrument.TickSize : null;
