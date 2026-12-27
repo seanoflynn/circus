@@ -5,8 +5,4 @@
       <ProjectReference Include="..\Circus\Circus.csproj" />
     </ItemGroup>
 
-    <ItemGroup>
-        <InternalsVisibleTo Include="Circus.Tests" />
-    </ItemGroup>
-
 </Project>
