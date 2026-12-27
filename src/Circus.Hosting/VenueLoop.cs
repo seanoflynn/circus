@@ -14,6 +14,7 @@ public sealed class VenueLoop
 
     private readonly Dictionary<string, Subscribers<OrderEvent>> _private = new();
     private readonly Dictionary<string, Subscribers<ChannelMessage>> _public = new();
+    private readonly Subscribers<string> _dayEnds = new();
 
     public VenueLoop(InstrumentGroup group, IClock clock)
     {
@@ -43,6 +44,8 @@ public sealed class VenueLoop
         _public.TryGetValue(channel, out var subscribers)
             ? subscribers.Add(handler)
             : throw new ArgumentException($"no channel named {channel} in this venue", nameof(channel));
+
+    public IDisposable SubscribeTradingDayEnd(Action<string> handler) => _dayEnds.Add(handler);
 
     public DateTime? NextDue => _group.Sequencer.NextDue;
 
@@ -90,6 +93,9 @@ public sealed class VenueLoop
                     _public[channel.Name].Notify(message);
                 }
             }
+
+            if (item.Action is CloseTrading {EndsTradingDay: true} close)
+                _dayEnds.Notify(close.Symbol);
         }
 
         return new PumpResult(dispatched, published);
