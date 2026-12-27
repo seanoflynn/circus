@@ -39,7 +39,10 @@ public record FillOrderConfirmed(string Symbol, DateTime Time, string CompanyId,
 
 public record OrderRejectedEvent(string Symbol, DateTime Time, string CompanyId, string ClientOrderId,
         string? ExchangeOrderId, OrderRejectedReason Reason)
-    : OrderEvent(Symbol, Time, CompanyId, ClientOrderId, ExchangeOrderId);
+    : OrderEvent(Symbol, Time, CompanyId, ClientOrderId, ExchangeOrderId)
+{
+    public string? CorrelationId { get; init; }
+}
 
 public record CreateOrderRejected(string Symbol, DateTime Time, string CompanyId, string ClientOrderId,
         OrderRejectedReason Reason)

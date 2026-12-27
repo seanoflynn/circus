@@ -32,5 +32,7 @@ public enum OrderRejectedReason
     // Appended rather than filed with the other TriggerPrice reasons: no existing value may move.
     TriggerPriceTooFarFromPrice,
 
-    BeyondDailyPriceLimit
+    BeyondDailyPriceLimit,
+
+    CorrelationIdTooLong
 }

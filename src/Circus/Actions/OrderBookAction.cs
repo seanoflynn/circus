@@ -43,6 +43,8 @@ public abstract record OrderAction : OrderBookAction
 
 public abstract record CreateOrder : OrderAction
 {
+    public string? CorrelationId { get; init; }
+
     public required OrderValidity OrderValidity { get; init; }
     public required Side Side { get; init; }
     public required int Quantity { get; init; }

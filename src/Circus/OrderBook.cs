@@ -160,15 +160,15 @@ public class OrderBook : IOrderBook
     {
         return action switch
         {
-            CreateLimitOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.OrderValidity, o.Side, o.Quantity,
+            CreateLimitOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.CorrelationId, o.OrderValidity, o.Side, o.Quantity,
                 OrderType.Limit, o.Price, null, o.SelfMatchPrevention, o.MaxVisibleQuantity, time),
-            CreateMarketOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.OrderValidity, o.Side, o.Quantity,
+            CreateMarketOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.CorrelationId, o.OrderValidity, o.Side, o.Quantity,
                 OrderType.Market, null, null, o.SelfMatchPrevention, o.MaxVisibleQuantity, time),
-            CreateMarketLimitOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.OrderValidity, o.Side,
+            CreateMarketLimitOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.CorrelationId, o.OrderValidity, o.Side,
                 o.Quantity, OrderType.MarketLimit, null, null, o.SelfMatchPrevention, o.MaxVisibleQuantity, time),
-            CreateStopLimitOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.OrderValidity, o.Side,
+            CreateStopLimitOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.CorrelationId, o.OrderValidity, o.Side,
                 o.Quantity, OrderType.StopLimit, o.Price, o.TriggerPrice, o.SelfMatchPrevention, o.MaxVisibleQuantity, time),
-            CreateStopMarketOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.OrderValidity, o.Side,
+            CreateStopMarketOrder o => CreateOrder(o.CompanyId, o.ClientOrderId, o.CorrelationId, o.OrderValidity, o.Side,
                 o.Quantity, OrderType.StopMarket, null, o.TriggerPrice, o.SelfMatchPrevention, o.MaxVisibleQuantity, time),
             UpdateOrder update => UpdateOrder(update.CompanyId, update.ClientOrderId,
                 update.PreviousClientOrderId, update.NewTotalQuantity, update.Price, update.TriggerPrice, time),
@@ -217,7 +217,7 @@ public class OrderBook : IOrderBook
             quote.HasValue ? (decimal?) ToDecimal(quote.Value.PriceTicks) : null, quote?.Quantity ?? 0);
     }
 
-    private List<OrderBookEvent> CreateOrder(string companyId, string clientOrderId, OrderValidity validity,
+    private List<OrderBookEvent> CreateOrder(string companyId, string clientOrderId, string? correlationId, OrderValidity validity,
         Side side, int quantity, OrderType type, decimal? price = null, decimal? triggerPrice = null,
         SelfMatchPrevention? selfMatchPrevention = null, int? maxVisibleQuantity = null, DateTime time = default)
     {
@@ -225,70 +225,75 @@ public class OrderBook : IOrderBook
         var selfMatchPreventionInstruction = selfMatchPrevention?.Instruction;
         var status = triggerPrice.HasValue ? OrderStatus.Hidden : OrderStatus.Working;
 
+        if (string.IsNullOrEmpty(correlationId))
+            correlationId = clientOrderId;
+
         if (!CurrentPhase.AcceptsOrderActions)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.MarketClosed, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.MarketClosed, time);
         if (type == OrderType.Market && !CurrentPhase.AcceptsMarketOrders)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.MarketOrdersNotAccepted, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.MarketOrdersNotAccepted, time);
         if (string.IsNullOrEmpty(clientOrderId))
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.ClientOrderIdRequired, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.ClientOrderIdRequired, time);
         if (clientOrderId.Length > MaxIdLength)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.ClientOrderIdTooLong, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.ClientOrderIdTooLong, time);
+        if (correlationId.Length > MaxIdLength)
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.CorrelationIdTooLong, time);
         if (string.IsNullOrEmpty(companyId))
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.CompanyIdRequired, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.CompanyIdRequired, time);
         if (companyId.Length > MaxIdLength)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.CompanyIdTooLong, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.CompanyIdTooLong, time);
         if (selfMatchPreventionId != null && selfMatchPreventionId.Length > MaxIdLength)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.SelfMatchPreventionIdTooLong, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.SelfMatchPreventionIdTooLong, time);
         if (quantity < 1)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.InvalidQuantity, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.InvalidQuantity, time);
         if (!TryConvertToTicks(price, out var priceTicks))
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.InvalidPriceIncrement, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.InvalidPriceIncrement, time);
         if (!TryConvertToTicks(triggerPrice, out var triggerTicks))
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.InvalidPriceIncrement, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.InvalidPriceIncrement, time);
         if (triggerTicks != null && priceTicks != null && side == Side.Buy && priceTicks < triggerTicks)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.TriggerPriceMustBeLessThanPrice, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.TriggerPriceMustBeLessThanPrice, time);
         if (triggerTicks != null && priceTicks != null && side == Side.Sell && priceTicks > triggerTicks)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.TriggerPriceMustBeGreaterThanPrice, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.TriggerPriceMustBeGreaterThanPrice, time);
         if (triggerTicks != null && priceTicks != null &&
             !AllowsStopSpread(triggerTicks.Value, priceTicks.Value))
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.TriggerPriceTooFarFromPrice, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.TriggerPriceTooFarFromPrice, time);
         if (triggerTicks != null && !_lastTradedPrice.HasValue)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.NoLastTradedPrice, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.NoLastTradedPrice, time);
         if (triggerTicks != null && side == Side.Buy && triggerTicks <= _lastTradedPrice)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.TriggerPriceMustBeGreaterThanLastTradedPrice, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.TriggerPriceMustBeGreaterThanLastTradedPrice, time);
         if (triggerTicks != null && side == Side.Sell && triggerTicks >= _lastTradedPrice)
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.TriggerPriceMustBeLessThanLastTradedPrice, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.TriggerPriceMustBeLessThanLastTradedPrice, time);
         if (priceTicks.HasValue && FindOrderEntryRefusal(priceTicks.Value, time) is { } entryRefusal)
-            return RejectCreate(companyId, clientOrderId, entryRefusal, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, entryRefusal, time);
         if (validity is OrderValidity.ImmediateOrCancel { MinQuantity: int minQty } && (minQty < 1 || minQty > quantity))
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.MinQuantityOutOfRange, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.MinQuantityOutOfRange, time);
         if (maxVisibleQuantity.HasValue && (maxVisibleQuantity < 1 || maxVisibleQuantity > quantity))
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.MaxVisibleQuantityOutOfRange, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.MaxVisibleQuantityOutOfRange, time);
         if (_clientOrderIndex.TryGetValue((companyId, clientOrderId), out var existingOrder))
         {
             return existingOrder.Status is OrderStatus.Working or OrderStatus.Hidden
-                ? RejectCreate(companyId, clientOrderId, OrderRejectedReason.OrderInBook, time)
-                : RejectCreate(companyId, clientOrderId, OrderRejectedReason.OrderIdAlreadyUsed, time);
+                ? RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.OrderInBook, time)
+                : RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.OrderIdAlreadyUsed, time);
         }
 
         if (type == OrderType.Market || type == OrderType.MarketLimit)
         {
             var protectionTicks = type == OrderType.MarketLimit ? 0 : _instrument.MarketOrderProtectionTicks;
             if(!TryGetLimitPrice(side, protectionTicks, out priceTicks))
-                return RejectCreate(companyId, clientOrderId, OrderRejectedReason.NoOrdersToMatchMarketOrder, time);
+                return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.NoOrdersToMatchMarketOrder, time);
         }
 
         if (validity is OrderValidity.ImmediateOrCancel { MinQuantity: int gateMinQty } && !triggerTicks.HasValue &&
             !_matcher.HasSufficientLiquidity(side, priceTicks!.Value, gateMinQty, selfMatchPreventionId,
                 selfMatchPreventionInstruction))
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.InsufficientLiquidityForMinQuantity, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.InsufficientLiquidityForMinQuantity, time);
         if (validity is OrderValidity.GoodTilDate { Date: var goodTilDate } && goodTilDate < TradingDayOn(time))
-            return RejectCreate(companyId, clientOrderId, OrderRejectedReason.InvalidExpireDate, time);
+            return RejectCreate(companyId, clientOrderId, correlationId, OrderRejectedReason.InvalidExpireDate, time);
 
         _nextSequenceNumber++;
         var order = new InternalOrder(_nextSequenceNumber, companyId, clientOrderId, _instrument, time, status,
             type, validity, side, quantity, priceTicks, triggerTicks, selfMatchPreventionId,
-            selfMatchPreventionInstruction, maxVisibleQuantity);
+            selfMatchPreventionInstruction, maxVisibleQuantity, correlationId);
 
         _orders.Add(order.InternalId, order);
         _clientOrderIndex.Add((companyId, clientOrderId), order);
@@ -560,15 +565,23 @@ public class OrderBook : IOrderBook
         };
     }
 
-    private List<OrderBookEvent> RejectCreate(string companyId, string clientOrderId, OrderRejectedReason reason, DateTime time) =>
-        new() {new CreateOrderRejected(_instrument.Symbol, time, companyId, clientOrderId, reason)};
+    private List<OrderBookEvent> RejectCreate(string companyId, string clientOrderId, string? correlationId,
+            OrderRejectedReason reason, DateTime time) =>
+        new()
+        {
+            new CreateOrderRejected(_instrument.Symbol, time, companyId, clientOrderId, reason)
+                {CorrelationId = correlationId}
+        };
+
+    private string? CorrelationIdOf(string companyId, string clientOrderId) =>
+        _clientOrderIndex.GetValueOrDefault((companyId, clientOrderId))?.CorrelationId;
 
     private List<OrderBookEvent> RejectUpdate(string companyId, string clientOrderId, string previousClientOrderId,
             OrderRejectedReason reason, string? exchangeOrderId = null, DateTime time = default) =>
         new()
         {
             new UpdateOrderRejected(_instrument.Symbol, time, companyId, clientOrderId, previousClientOrderId,
-                exchangeOrderId, reason)
+                exchangeOrderId, reason) {CorrelationId = CorrelationIdOf(companyId, previousClientOrderId)}
         };
 
     private List<OrderBookEvent> RejectCancel(string companyId, string clientOrderId, string previousClientOrderId,
@@ -576,7 +589,7 @@ public class OrderBook : IOrderBook
         new()
         {
             new CancelOrderRejected(_instrument.Symbol, time, companyId, clientOrderId, previousClientOrderId,
-                exchangeOrderId, reason)
+                exchangeOrderId, reason) {CorrelationId = CorrelationIdOf(companyId, previousClientOrderId)}
         };
 
     private OrderBookEvent ExpireOrder(InternalOrder order, DateTime time)
