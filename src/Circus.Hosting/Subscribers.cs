@@ -1,8 +1,10 @@
 namespace Circus.Hosting;
 
-internal sealed class Subscribers<T>
+public sealed class Subscribers<T>
 {
     private Subscription[] _subscriptions = Array.Empty<Subscription>();
+
+    public int Count => _subscriptions.Length;
 
     public IDisposable Add(Action<T> handler)
     {
