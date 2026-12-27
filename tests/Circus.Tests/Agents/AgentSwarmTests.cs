@@ -1,6 +1,7 @@
 using Circus.Actions;
 using Circus.Agents;
 using Circus.Events;
+using Circus.Hosting;
 using Circus.MarketData;
 using Circus.Sequencing;
 using Circus.Sessions;
@@ -40,7 +41,7 @@ public class AgentSwarmTests
         };
 
     // A venue wired the way a host wires one - a group holding the books and their schedules, a
-    // driver pumping its sequencer off a clock - with a swarm attached to both. The swarm builds
+    // loop pumping them off a clock - with a swarm attached to it. The swarm builds
     // none of it, which is the point: the same group could be carrying restrictions, other
     // instruments, and flow from gateways that are not agents at all.
     private sealed class Venue
@@ -53,13 +54,13 @@ public class AgentSwarmTests
             foreach (var instrument in instruments)
                 Group.Add(instrument, OpenThroughout());
 
-            Driver = new LiveDriver(Group.Sequencer, Clock);
-            Swarm = new AgentSwarm(Group, Driver);
+            Loop = new VenueLoop(Group, Clock);
+            Swarm = new AgentSwarm(Loop);
         }
 
         public ManualClock Clock { get; }
         public InstrumentGroup Group { get; }
-        public LiveDriver Driver { get; }
+        public VenueLoop Loop { get; }
         public AgentSwarm Swarm { get; }
 
         // What a host does on a timer: move the clock, then tick.
@@ -134,9 +135,9 @@ public class AgentSwarmTests
 
         venue.TickAt(Trading);
 
-        // flow in the instrument it does not follow, submitted straight to the driver the way a
+        // flow in the instrument it does not follow, submitted straight to the venue the way a
         // gateway would
-        venue.Driver.Submit(Limit(Silver, "Other", "O1", Side.Buy, 3, 100));
+        venue.Loop.Submit(Limit(Silver, "Other", "O1", Side.Buy, 3, 100));
         venue.TickAt(Trading + Step);
 
         Assert.That(agent.MarketData, Is.Not.Empty);
@@ -158,8 +159,8 @@ public class AgentSwarmTests
         Assert.That(agent.Orders.LiveCount, Is.EqualTo(1));
 
         // somebody outside the swarm entirely, trading into what the agents are quoting - the
-        // same driver, stamped the same way, which is why the swarm need not know it happened
-        venue.Driver.Submit(Limit(Gold, "Human", "H1", Side.Sell, 2, 100));
+        // same loop, stamped the same way, which is why the swarm need not know it happened
+        venue.Loop.Submit(Limit(Gold, "Human", "H1", Side.Sell, 2, 100));
 
         venue.TickAt(Trading + Step + Step);
 
@@ -208,7 +209,7 @@ public class AgentSwarmTests
         venue.TickAt(Trading);
         venue.TickAt(Trading + Step);
 
-        venue.Driver.Submit(Limit(Gold, "Human", "H1", Side.Sell, 3, 100));
+        venue.Loop.Submit(Limit(Gold, "Human", "H1", Side.Sell, 3, 100));
         venue.TickAt(Trading + Step + Step);
 
         // price-time, and the first agent asked was the first in the book
@@ -238,6 +239,50 @@ public class AgentSwarmTests
         Assert.That(desk.OwnEvents, Is.Not.Empty);
         Assert.That(backOffice.OwnEvents.Count, Is.EqualTo(desk.OwnEvents.Count));
         Assert.That(backOffice.Orders.LiveCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AClientBesideTheAgents_SeesItsOwnFill()
+    {
+        var venue = new Venue(Gold);
+
+        var agent = new ScriptedAgent("Maker", Gold.Symbol);
+        agent.Enqueue(Limit(Gold, "Maker", "M1", Side.Buy, 3, 100));
+        venue.Swarm.Add(agent);
+
+        var client = new List<OrderEvent>();
+        venue.Loop.SubscribePrivate("Human", client.Add);
+
+        venue.TickAt(Trading);
+        venue.TickAt(Trading + Step);
+        venue.Loop.Submit(Limit(Gold, "Human", "H1", Side.Sell, 2, 100));
+        venue.TickAt(Trading + Step + Step);
+
+        Assert.That(client.OfType<FillOrderConfirmed>().Single().Quantity, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void AVenueWithSeveralChannels_NeedsTheAgentsToNameOne()
+    {
+        var group = new InstrumentGroup(BeforeTheDay);
+        group.AddChannel("depth", FeedProducts.ByPrice | FeedProducts.Status);
+        group.AddChannel("orders", FeedProducts.ByOrder);
+        group.Add(Gold, OpenThroughout());
+        var clock = new ManualClock(BeforeTheDay);
+        var loop = new VenueLoop(group, clock);
+
+        Assert.Throws<ArgumentException>(() => new AgentSwarm(loop));
+
+        var agent = new ScriptedAgent("Buyer", Gold.Symbol);
+        agent.Enqueue(Limit(Gold, "Buyer", "B1", Side.Buy, 3, 100));
+        var swarm = new AgentSwarm(loop, "depth");
+        swarm.Add(agent);
+
+        clock.SetCurrentTime(Trading);
+        AgentSwarm.Run(swarm, clock, Step, 2);
+
+        Assert.That(agent.Market.Of(Gold.Symbol).BestBid, Is.EqualTo(100));
+        Assert.That(agent.MarketData.Any(m => m is MarketByOrderDeltaEvent), Is.False);
     }
 
     [Test]

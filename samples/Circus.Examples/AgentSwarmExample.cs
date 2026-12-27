@@ -1,5 +1,6 @@
 using Circus.Actions;
 using Circus.Agents;
+using Circus.Hosting;
 using Circus.MarketData;
 using Circus.Sequencing;
 using Circus.Sessions;
@@ -9,17 +10,16 @@ namespace Circus.Examples;
 
 // A venue with participants in it, and somebody trading against them.
 //
-// The wiring is LiveVenueExample's, unchanged: a group holding the book and its schedule, a
-// driver stamping arriving actions from a clock. The swarm attaches to both rather than building
-// either, and adds the one thing a venue on its own has no way to do - hand each agent what it is
-// entitled to see, so that it can decide what to send next.
+// A group holds the book and its schedule, and a VenueLoop runs it: stamps arriving actions from a
+// clock, dispatches them and hands each subscriber what it is entitled to see. The swarm is only a
+// set of subscribers that send orders back.
 //
 // An agent knows the market because it subscribed to the feed and knows what it is holding
 // because it saw its own confirms and fills. There is no book anywhere in here modelling the
 // venue's book: the agents quote off the same depth messages any other subscriber receives.
 //
 // The order that trades through them at the end is not an agent and the swarm is never told about
-// it. It goes in through the same driver a gateway would use, which is the whole point - what the
+// it. It goes in through the same loop a gateway would use, which is the whole point - what the
 // agents provide is a market you can send an order to and get filled by.
 //
 // Deterministic, like every sample here: a ManualClock, and agents whose every decision comes
@@ -48,8 +48,8 @@ public static class AgentSwarmExample
         var group = new InstrumentGroup(clock.GetCurrentTime());
         group.Add(Gold, Schedule);
 
-        var driver = new LiveDriver(group.Sequencer, clock);
-        var swarm = new AgentSwarm(group, driver);
+        var venue = new VenueLoop(group, clock);
+        var swarm = new AgentSwarm(venue);
 
         // Two firms rather than one. A lone agent is stopped from trading with itself by the
         // self-match prevention it carries, which is correct and makes for a quiet venue.
@@ -86,14 +86,14 @@ public static class AgentSwarmExample
         if (depth is not {Bids.Count: > 0}) return;
 
         // Priced through several of their bids and sized to clear them, so this sweeps the ladder
-        // rather than trading a single level. Submitted straight to the driver: it carries no
+        // rather than trading a single level. Submitted straight to the venue: it carries no
         // time, because a participant does not get to say when its order reached the exchange.
         var sweep = depth.Bids.Take(3).ToList();
 
         Console.WriteLine($"  selling {sweep.Sum(l => l.Quantity)} down to {sweep[^1].Price}, "
                           + "from outside the swarm entirely:");
 
-        driver.Submit(new CreateLimitOrder
+        venue.Submit(new CreateLimitOrder
         {
             Symbol = Gold.Symbol, CompanyId = "Taker", ClientOrderId = "T1",
             OrderValidity = new OrderValidity.Day(), Side = Side.Sell,
