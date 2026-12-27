@@ -30,6 +30,8 @@ public sealed class Sequencer
 
     public DateTime LogicalNow => _now;
 
+    public DateTime? NextDue => _queue.TryPeek(out _, out var next) ? next.Time : null;
+
     public void Add(IOrderBook book, MarketSchedule schedule)
     {
         if (!_books.TryAdd(book.Symbol, (book, schedule)))
