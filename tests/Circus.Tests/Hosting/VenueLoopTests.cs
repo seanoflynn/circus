@@ -48,4 +48,25 @@ public class VenueLoopTests
         Assert.AreEqual(1, result.On("depth").Single().Sequence);
         Assert.AreEqual(1, result.On("orders").Single().Sequence);
     }
+
+    [Test]
+    public void TheEndOfTheTradingDay_IsAnnouncedAfterTheOrdersItExpires()
+    {
+        var venue = new HostedVenue();
+        var seen = new List<string>();
+        venue.Loop.SubscribePrivate("Buyer", ev => seen.Add(ev.GetType().Name));
+        venue.Loop.SubscribeTradingDayEnd(symbol => seen.Add(symbol));
+        venue.PumpAt(Trading);
+        venue.Loop.Submit(Limit("Buyer", "B1", Side.Buy, 3, 100));
+        venue.Loop.Pump();
+
+        venue.Loop.Submit(new CloseTrading {Symbol = Gold.Symbol, EndsTradingDay = false});
+        venue.Loop.Pump();
+        Assert.IsFalse(seen.Contains(Gold.Symbol));
+
+        venue.PumpAt(Trading.Date.AddHours(17));
+
+        Assert.AreEqual(new[] {nameof(CreateOrderConfirmed), nameof(ExpireOrderConfirmed), Gold.Symbol},
+            seen.ToArray());
+    }
 }
